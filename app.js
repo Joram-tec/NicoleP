@@ -1,15 +1,18 @@
 import {
-  BIRTHDAY,
+  AI_ENDPOINT,
+  ANNIVERSARY_MESSAGE,
   BIRTHDAY_MESSAGE,
   DEFAULT_CYCLE_LENGTH,
   DEFAULT_PERIOD_LENGTH,
-  DEDICATION_TEXT,
+  DEDICATION_CORE,
   FROM_NAME,
   HER_NAME,
-  LOVE_NOTES,
   UNLOCK_CODES,
 } from "./config.js";
 import { addDays, daysBetween, getCalendarDayTypes, getCyclePrediction, parseDate } from "./prediction-engine.mjs";
+import { getSpecialDayContext } from "./special-days.mjs";
+import { buildDedication, formatNoteText, generateNote, getSpecialNote } from "./notes-engine.js";
+import { getAiNote } from "./ai-notes.js";
 
 const STORAGE_KEY = "nicole-period-gift-v1";
 const SESSION_KEY = "nicole-session-unlocked";
@@ -52,6 +55,8 @@ const elements = {
   dedicationSheet: document.querySelector("#dedication-sheet"),
   onboardingSheet: document.querySelector("#onboarding-sheet"),
   birthdaySheet: document.querySelector("#birthday-sheet"),
+  anniversarySheet: document.querySelector("#anniversary-sheet"),
+  milestoneSheet: document.querySelector("#milestone-sheet"),
   toastRegion: document.querySelector("#toast-region"),
 };
 
@@ -67,7 +72,11 @@ function emptyData() {
     periodStarts: [],
     periodEnds: [],
     logs: [],
-    settings: { reminders: false, reminderSent: [] },
+    settings: { reminders: false, reminderSent: [], aiNotes: false },
+    noteHistory: [],
+    noteVariationDate: "",
+    noteVariation: 0,
+    dedicationLastOption: -1,
     dedicationSeen: false,
     onboardingComplete: false,
   };
@@ -84,6 +93,13 @@ let serviceWorkerRegistration = null;
 let installPrompt = null;
 let toastTimeout = 0;
 let calendarPointerX = null;
+let remoteNotes = { dated: {}, yearly: {}, extra: [] };
+let noteVariation = data.noteVariationDate === localDateString() ? data.noteVariation : 0;
+let displayedNoteKey = "";
+let pendingCelebrations = [];
+let celebrationQueueDate = "";
+let refreshAfterWorkerActivation = false;
+let observedCalendarDate = localDateString();
 
 function safeLocalGet(key) {
   try {
@@ -212,8 +228,9 @@ function replaceNames() {
   document.querySelectorAll("[data-her-name]").forEach((node) => { node.textContent = data.profile.name || HER_NAME; });
   document.querySelectorAll("[data-profile-name]").forEach((node) => { node.textContent = data.profile.name || HER_NAME; });
   document.querySelectorAll("[data-from-name]").forEach((node) => { node.textContent = FROM_NAME; });
-  document.querySelector("#dedication-copy").textContent = DEDICATION_TEXT;
-  document.querySelector("#birthday-copy").textContent = BIRTHDAY_MESSAGE.replaceAll(HER_NAME, data.profile.name || HER_NAME).replaceAll(FROM_NAME, FROM_NAME);
+  const context = getNoteContext();
+  document.querySelector("#birthday-copy").textContent = formatNoteText(BIRTHDAY_MESSAGE, context);
+  renderAnniversaryCopy(context);
 }
 
 function showApp() {
@@ -223,11 +240,11 @@ function showApp() {
   renderAll();
   if (!data.dedicationSeen) {
     pendingOnboarding = !data.onboardingComplete;
-    openModal("dedication");
+    openDedication();
   } else if (!data.onboardingComplete) {
     openModal("onboarding");
   } else {
-    maybeShowBirthday();
+    queueSpecialCelebrations();
   }
   checkReminder();
 }
@@ -253,6 +270,8 @@ function openModal(name) {
     dedication: elements.dedicationSheet,
     onboarding: elements.onboardingSheet,
     birthday: elements.birthdaySheet,
+    anniversary: elements.anniversarySheet,
+    milestone: elements.milestoneSheet,
   };
   const sheet = sheets[name];
   if (!sheet) return;
@@ -281,6 +300,8 @@ function closeModal(runFollowup = true) {
     dedication: elements.dedicationSheet,
     onboarding: elements.onboardingSheet,
     birthday: elements.birthdaySheet,
+    anniversary: elements.anniversarySheet,
+    milestone: elements.milestoneSheet,
   }[closed];
   if (sheet) sheet.hidden = true;
   activeModal = null;
@@ -294,37 +315,137 @@ function closeModal(runFollowup = true) {
       pendingOnboarding = false;
       openModal("onboarding");
     } else {
-      maybeShowBirthday();
+      queueSpecialCelebrations();
     }
   }
-  if (closed === "onboarding") maybeShowBirthday();
+  if (closed === "onboarding") queueSpecialCelebrations();
+  if (closed === "birthday" || closed === "anniversary" || closed === "milestone") showNextCelebration();
+  showNextCelebration();
 }
 
 function openDedication() {
   replaceNames();
+  const context = getNoteContext();
+  const dedication = buildDedication({
+    ...context,
+    core: DEDICATION_CORE,
+    previousOptionIndex: data.dedicationLastOption,
+  });
+  document.querySelector("#dedication-copy").textContent = dedication.text;
+  data.dedicationLastOption = dedication.optionIndex;
+  saveData();
   openModal("dedication");
 }
 
-function maybeShowBirthday() {
+function getOrdinal(number) {
+  const remainder = number % 100;
+  const suffix = remainder >= 11 && remainder <= 13 ? "th" : ({ 1: "st", 2: "nd", 3: "rd" }[number % 10] ?? "th");
+  return `${number}${suffix}`;
+}
+
+function getNoteContext(prediction = cyclePrediction()) {
+  const today = localDateString();
   const now = new Date();
-  const isBirthday = now.getMonth() + 1 === BIRTHDAY.month && now.getDate() === BIRTHDAY.day;
-  if (isBirthday || window.location.hash === "#birthday-test") {
-    const age = now.getFullYear() - BIRTHDAY.year - (now.getMonth() + 1 < BIRTHDAY.month || (now.getMonth() + 1 === BIRTHDAY.month && now.getDate() < BIRTHDAY.day) ? 1 : 0);
-    document.querySelector("#birthday-age").textContent = `${age} years of being wonderfully you`;
-    const confetti = document.querySelector(".birthday-sparkles");
-    confetti.replaceChildren();
-    const pieces = ["✿", "♡", "✦", "·"];
-    for (let index = 0; index < 20; index += 1) {
-      const petal = document.createElement("span");
-      petal.className = "confetti-petal";
-      petal.textContent = pieces[index % pieces.length];
-      petal.style.setProperty("--x", `${(index * 47 + 13) % 100}%`);
-      petal.style.setProperty("--delay", `${-((index * 7) % 50) / 10}s`);
-      petal.style.setProperty("--duration", `${5 + (index % 5)}s`);
-      petal.style.setProperty("--drift", `${(index % 2 ? 1 : -1) * (18 + index % 30)}px`);
-      confetti.append(petal);
-    }
+  const hour = now.getHours();
+  const timeOfDay = hour < 12 ? "morning" : hour < 17 ? "afternoon" : hour < 21 ? "evening" : "night";
+  const relationship = getSpecialDayContext(today);
+  const log = logForDate(today);
+  const symptoms = log?.symptoms ?? [];
+  const careTip = symptoms.map((symptom) => CARE_TIPS[symptom]).find(Boolean) ?? "";
+  const special = relationship.anniversaryToday
+    ? "anniversary"
+    : relationship.birthdayToday
+      ? "birthday"
+      : relationship.milestone
+        ? "milestone"
+        : relationship.monthsaryToday
+          ? "monthsary"
+          : "";
+  return {
+    date: today,
+    today,
+    name: data.profile.name || HER_NAME,
+    from: FROM_NAME,
+    timeOfDay,
+    weekday: displayDate(today, { weekday: "long" }),
+    phase: prediction.phase,
+    day: prediction.currentCycleDay ?? "",
+    mood: log?.mood ?? "",
+    symptoms,
+    careTip,
+    daysTogether: relationship.daysTogether,
+    monthsTogether: relationship.monthsTogether,
+    yearsTogether: relationship.yearsTogether,
+    daysToBirthday: relationship.daysToBirthday,
+    age: relationship.age,
+    daysToAnniversary: relationship.daysToAnniversary,
+    nextMilestone: relationship.nextMilestoneDay,
+    daysToMilestone: relationship.daysToMilestone,
+    special,
+    monthsary: relationship.monthsaryToday,
+    extraNotes: remoteNotes.extra,
+    relationship,
+  };
+}
+
+function fillConfetti(container) {
+  container.replaceChildren();
+  const pieces = ["✿", "♡", "✦", "·"];
+  for (let index = 0; index < 20; index += 1) {
+    const petal = document.createElement("span");
+    petal.className = "confetti-petal";
+    petal.textContent = pieces[index % pieces.length];
+    petal.style.setProperty("--x", `${(index * 47 + 13) % 100}%`);
+    petal.style.setProperty("--delay", `${-((index * 7) % 50) / 10}s`);
+    petal.style.setProperty("--duration", `${5 + (index % 5)}s`);
+    petal.style.setProperty("--drift", `${(index % 2 ? 1 : -1) * (18 + index % 30)}px`);
+    container.append(petal);
+  }
+}
+
+function renderAnniversaryCopy(context = getNoteContext()) {
+  const relationship = context.relationship ?? getSpecialDayContext(localDateString());
+  const anniversaryYears = relationship.anniversaryToday ? relationship.yearsTogether : relationship.yearsTogether + 1;
+  const anniversaryContext = { ...context, yearsTogether: anniversaryYears };
+  document.querySelector("#anniversary-ordinal").textContent = getOrdinal(anniversaryYears);
+  document.querySelector("#anniversary-stats").textContent = `${anniversaryYears} ${anniversaryYears === 1 ? "year" : "years"} together · ${relationship.daysTogether} days together`;
+  document.querySelector("#anniversary-copy").textContent = formatNoteText(ANNIVERSARY_MESSAGE, anniversaryContext);
+}
+
+function queueSpecialCelebrations() {
+  const today = localDateString();
+  if (celebrationQueueDate === today) {
+    showNextCelebration();
+    return;
+  }
+  celebrationQueueDate = today;
+  const relationship = getSpecialDayContext(today);
+  pendingCelebrations = [...relationship.celebrations];
+  const preview = window.location.hash === "#anniversary-test"
+    ? "anniversary"
+    : window.location.hash === "#birthday-test"
+      ? "birthday"
+      : "";
+  if (preview) pendingCelebrations = [preview, ...pendingCelebrations.filter((type) => type !== preview)];
+  showNextCelebration();
+}
+
+function showNextCelebration() {
+  if (activeModal || !pendingCelebrations.length) return;
+  const type = pendingCelebrations.shift();
+  const context = getNoteContext();
+  if (type === "birthday") {
+    document.querySelector("#birthday-age").textContent = `${context.age} years of being wonderfully you`;
     openModal("birthday");
+  } else if (type === "anniversary") {
+    renderAnniversaryCopy(context);
+    fillConfetti(document.querySelector("#anniversary-confetti"));
+    openModal("anniversary");
+  } else if (type === "milestone") {
+    document.querySelector("#milestone-number").textContent = context.relationship.milestone;
+    document.querySelector("#milestone-copy").textContent = `Day ${context.relationship.milestone} in our story. I am grateful for every ordinary day that brought us here, and for all the little moments still to come. All my love, ${FROM_NAME}.`;
+    fillConfetti(document.querySelector("#milestone-confetti"));
+    openModal("milestone");
   }
 }
 
@@ -390,15 +511,123 @@ function renderHome() {
     else countdown.textContent = `${Math.abs(prediction.daysUntilPeriod)} ${Math.abs(prediction.daysUntilPeriod) === 1 ? "day" : "days"} late`;
     endButton.disabled = !isPeriodActive(prediction);
   }
-  renderLoveNote(prediction);
+  const noteContext = getNoteContext(prediction);
+  renderSpecialDayPrompts(noteContext.relationship);
+  renderLoveNote(prediction, noteContext);
 }
 
-function renderLoveNote(prediction = cyclePrediction()) {
-  const group = prediction.hasData ? (prediction.phase === "period" ? "period" : prediction.phase === "luteal" ? "luteal" : prediction.phase === "fertile" ? "fertile" : "follicular") : "general";
-  const notes = LOVE_NOTES[group].length ? LOVE_NOTES[group] : LOVE_NOTES.general;
-  const dateHash = localDateString().split("").reduce((sum, char) => sum + char.charCodeAt(0), 0);
-  const note = notes[dateHash % notes.length].replaceAll("{name}", data.profile.name || HER_NAME).replaceAll("{from}", FROM_NAME);
-  document.querySelector("#love-note").textContent = note;
+function renderSpecialDayPrompts(relationship) {
+  const chips = document.querySelector("#special-day-chips");
+  chips.replaceChildren();
+  const addChip = (text) => {
+    const chip = document.createElement("span");
+    chip.className = "special-chip";
+    chip.textContent = text;
+    chips.append(chip);
+  };
+  if (relationship.daysToAnniversary <= 14) {
+    const years = relationship.anniversaryToday ? relationship.yearsTogether : relationship.yearsTogether + 1;
+    addChip(relationship.daysToAnniversary === 0
+      ? `Our ${getOrdinal(years)} anniversary is today`
+      : `Our ${getOrdinal(years)} anniversary in ${relationship.daysToAnniversary} ${relationship.daysToAnniversary === 1 ? "day" : "days"}`);
+  }
+  if (relationship.milestone !== null) addChip(`Day ${relationship.milestone} together today`);
+  else if (relationship.daysToMilestone <= 30) addChip(`Day ${relationship.nextMilestoneDay} in ${relationship.daysToMilestone} ${relationship.daysToMilestone === 1 ? "day" : "days"}`);
+  if (relationship.daysToBirthday <= 30) {
+    addChip(relationship.daysToBirthday === 0
+      ? "Your birthday is today"
+      : `Your birthday in ${relationship.daysToBirthday} ${relationship.daysToBirthday === 1 ? "day" : "days"}`);
+  }
+  const monthsary = document.querySelector("#monthsary-banner");
+  monthsary.hidden = !relationship.monthsaryToday;
+  if (relationship.monthsaryToday) {
+    const unit = relationship.monthsTogether === 1 ? "month" : "months";
+    document.querySelector("#monthsary-copy").textContent = `Happy ${relationship.monthsTogether} ${unit} together, ${data.profile.name} ♡`;
+  }
+}
+
+function recordNoteHistory(note, context) {
+  const entry = {
+    date: context.date,
+    signature: note.signature,
+    variation: note.variation,
+    parts: note.parts,
+  };
+  const exists = data.noteHistory.some((item) => item.date === entry.date && item.signature === entry.signature && item.variation === entry.variation);
+  if (!exists) data.noteHistory = [...data.noteHistory, entry].slice(-300);
+  data.noteVariationDate = context.date;
+  data.noteVariation = noteVariation;
+  if (!exists && data.onboardingComplete) saveData();
+}
+
+function setNoteDisplay(text, badge = "", cacheKey = "") {
+  const note = document.querySelector("#love-note");
+  note.textContent = text;
+  note.classList.remove("note-enter");
+  void note.offsetWidth;
+  note.classList.add("note-enter");
+  const badgeElement = document.querySelector("#note-badge");
+  badgeElement.hidden = !badge;
+  badgeElement.textContent = badge;
+  displayedNoteKey = cacheKey;
+}
+
+function renderLoveNote(prediction = cyclePrediction(), context = getNoteContext(prediction), force = false) {
+  const override = getSpecialNote(remoteNotes, context.date, context);
+  const anotherButton = document.querySelector("#another-note");
+  if (override) {
+    anotherButton.hidden = true;
+    const key = `override:${override.kind}:${context.date}:${override.text}`;
+    if (!force && key === displayedNoteKey) return;
+    setNoteDisplay(override.text, "♡ written for today", key);
+    return;
+  }
+  anotherButton.hidden = false;
+  if (data.noteVariationDate !== context.date) noteVariation = 0;
+  else noteVariation = Number.isInteger(data.noteVariation) ? data.noteVariation : 0;
+  const generated = generateNote(context, {
+    date: context.date,
+    history: data.noteHistory,
+    variation: noteVariation,
+  });
+  const key = `generated:${generated.signature}:${generated.variation}`;
+  if (!force && key === displayedNoteKey) return;
+  recordNoteHistory(generated, context);
+  setNoteDisplay(generated.text, "", key);
+}
+
+async function showAnotherNote() {
+  const context = getNoteContext();
+  const override = getSpecialNote(remoteNotes, context.date, context);
+  if (override) {
+    setNoteDisplay(override.text, "♡ written for today", `override:${override.kind}:${context.date}:${override.text}`);
+    return;
+  }
+  noteVariation = data.noteVariationDate === context.date ? data.noteVariation + 1 : 1;
+  const generated = generateNote(context, {
+    date: context.date,
+    history: data.noteHistory,
+    variation: noteVariation,
+  });
+  recordNoteHistory(generated, context);
+  const generatedKey = `generated:${generated.signature}:${generated.variation}`;
+  setNoteDisplay(generated.text, "", generatedKey);
+  if (!AI_ENDPOINT || !data.settings.aiNotes) return;
+  const button = document.querySelector("#another-note");
+  button.disabled = true;
+  try {
+    const aiText = await getAiNote({
+      endpoint: AI_ENDPOINT,
+      enabled: true,
+      context,
+      fallback: generated.text,
+    });
+    if (displayedNoteKey === generatedKey && aiText !== generated.text) {
+      setNoteDisplay(aiText, "✨ a little extra", `ai:${generated.signature}:${generated.variation}`);
+    }
+  } finally {
+    button.disabled = false;
+  }
 }
 
 function isPeriodActive(prediction = cyclePrediction()) {
@@ -569,7 +798,9 @@ function deleteLog() {
 
 function renderInsights() {
   const starts = sortedPeriodStarts();
-  const lengths = starts.slice(1).map((date, index) => ({ start: starts[index], length: daysBetween(starts[index], date) }));
+  const lengths = starts.slice(1)
+    .map((date, index) => ({ start: starts[index], length: daysBetween(starts[index], date) }))
+    .filter((item) => item.length >= 15 && item.length <= 90);
   const average = lengths.length ? Math.round(lengths.reduce((sum, item) => sum + item.length, 0) / lengths.length) : data.profile.cycleLength;
   const shortest = lengths.length ? Math.min(...lengths.map((item) => item.length)) : "—";
   const longest = lengths.length ? Math.max(...lengths.map((item) => item.length)) : "—";
@@ -578,9 +809,10 @@ function renderInsights() {
     const end = data.periodEnds.filter((date) => date >= start && date < followingStart).sort()[0];
     return end ? [{ start, length: daysBetween(start, end) + 1 }] : [];
   });
-  const averagePeriod = endedLengths.length ? `${Math.round(endedLengths.reduce((sum, item) => sum + item.length, 0) / endedLengths.length)} days` : `${data.profile.periodLength} days`;
+  const averagePeriodDays = endedLengths.length ? Math.round(endedLengths.reduce((sum, item) => sum + item.length, 0) / endedLengths.length) : data.profile.periodLength;
+  const averagePeriod = `${averagePeriodDays} ${averagePeriodDays === 1 ? "day" : "days"}`;
   const statValues = [
-    ["Average cycle", lengths.length ? `${average} days` : "—", lengths.length ? "from your logged cycles" : "after two period starts"],
+    ["Average cycle", lengths.length ? `${average} days` : "—", lengths.length ? "from your logged cycles" : starts.length > 1 ? "check dates; estimates use your setting" : "after two period starts"],
     ["Shortest", lengths.length ? `${shortest} days` : "—", "logged cycle"],
     ["Longest", lengths.length ? `${longest} days` : "—", "logged cycle"],
     ["Average period", averagePeriod, endedLengths.length ? "from your logged periods" : "estimated length"],
@@ -679,6 +911,25 @@ function renderInsights() {
       history.append(row);
     }
   }
+  renderOurStory();
+}
+
+function renderOurStory() {
+  const context = getSpecialDayContext(localDateString());
+  const anniversaryYears = context.anniversaryToday ? context.yearsTogether : context.yearsTogether + 1;
+  document.querySelector("#story-start-date").textContent = displayDate(context.relationshipStart, { day: "numeric", month: "long", year: "numeric" });
+  document.querySelector("#story-days").textContent = context.daysTogether;
+  document.querySelector("#story-months").textContent = context.monthsTogether;
+  document.querySelector("#story-years").textContent = context.yearsTogether;
+  document.querySelector("#story-anniversary").textContent = context.daysToAnniversary === 0
+    ? `Our ${getOrdinal(anniversaryYears)} anniversary is today ♡`
+    : `Our ${getOrdinal(anniversaryYears)} anniversary: ${displayDate(context.anniversaryDate, { day: "numeric", month: "short", year: "numeric" })} · ${context.daysToAnniversary} days away`;
+  document.querySelector("#story-milestone").textContent = context.milestone
+    ? `Today is Day ${context.milestone} in our story · next: Day ${context.nextMilestoneDay}`
+    : `Next milestone: Day ${context.nextMilestoneDay} · ${context.daysToMilestone} days away`;
+  document.querySelector("#story-birthday").textContent = context.daysToBirthday === 0
+    ? "Your birthday is today ♡"
+    : `Next birthday: ${displayDate(context.birthdayDate, { day: "numeric", month: "short", year: "numeric" })} · ${context.daysToBirthday} days away`;
 }
 
 function renderSettings() {
@@ -689,11 +940,48 @@ function renderSettings() {
   form.elements.periodLength.value = data.profile.periodLength;
   form.elements.lastPeriodStart.max = localDateString();
   document.querySelector("#reminder-toggle").checked = Boolean(data.settings.reminders);
+  document.querySelector("#ai-notes-card").hidden = !AI_ENDPOINT;
+  document.querySelector("#ai-notes-toggle").checked = Boolean(AI_ENDPOINT && data.settings.aiNotes);
   const status = document.querySelector("#reminder-status");
   if (typeof Notification === "undefined") status.textContent = "Notifications aren't available in this browser.";
   else if (Notification.permission === "denied") status.textContent = "Notifications are blocked in your browser settings.";
   else if (data.settings.reminders) status.textContent = "I'll check when you open the app. It works best when installed on your home screen.";
   else status.textContent = "Nothing will be sent unless you choose to turn this on.";
+}
+
+function toggleAiNotes(event) {
+  data.settings.aiNotes = Boolean(AI_ENDPOINT && event.currentTarget.checked);
+  saveData(data.settings.aiNotes ? "AI notes are on. Only the coarse details listed here can be sent." : "AI notes are off; your notes stay on this device.");
+  renderSettings();
+}
+
+function validateNotesDocument(input) {
+  if (!input || typeof input !== "object" || Array.isArray(input)) throw new TypeError("Notes file must be an object.");
+  const dated = {};
+  const yearly = {};
+  const datedInput = input.dated && typeof input.dated === "object" && !Array.isArray(input.dated) ? input.dated : {};
+  const yearlyInput = input.yearly && typeof input.yearly === "object" && !Array.isArray(input.yearly) ? input.yearly : {};
+  for (const [date, text] of Object.entries(datedInput)) {
+    if (parseDate(date) && typeof text === "string" && text.trim()) dated[date] = text.slice(0, 1200);
+  }
+  for (const [date, text] of Object.entries(yearlyInput)) {
+    if (/^(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(date) && parseDate(`2000-${date}`) && typeof text === "string" && text.trim()) yearly[date] = text.slice(0, 1200);
+  }
+  const extra = Array.isArray(input.extra)
+    ? input.extra.filter((note) => typeof note === "string" && note.trim()).slice(0, 100).map((note) => note.slice(0, 600))
+    : [];
+  return { dated, yearly, extra };
+}
+
+async function loadNoteOverrides() {
+  try {
+    const response = await fetch("./notes.json", { cache: "no-store" });
+    if (!response.ok) return;
+    remoteNotes = validateNotesDocument(await response.json());
+    if (!elements.app.hidden) renderLoveNote(cyclePrediction(), getNoteContext(), true);
+  } catch {
+    remoteNotes = { dated: {}, yearly: {}, extra: [] };
+  }
 }
 
 function saveProfile(event) {
@@ -742,14 +1030,27 @@ function validateImportedData(input) {
     throw new TypeError("The backup contains a check-in that isn't valid.");
   }
   if (typeof candidate.settings.reminders !== "boolean") throw new TypeError("The backup has invalid reminder settings.");
+  if (candidate.settings.aiNotes !== undefined && typeof candidate.settings.aiNotes !== "boolean") {
+    throw new TypeError("The backup has invalid AI note settings.");
+  }
   return {
     ...emptyData(),
     ...candidate,
     profile: { ...candidate.profile, name: profile.name.trim() },
-    settings: { reminders: candidate.settings.reminders, reminderSent: Array.isArray(candidate.settings.reminderSent) ? candidate.settings.reminderSent.filter((date) => parseDate(date)) : [] },
+    settings: {
+      reminders: candidate.settings.reminders,
+      reminderSent: Array.isArray(candidate.settings.reminderSent) ? candidate.settings.reminderSent.filter((date) => parseDate(date)) : [],
+      aiNotes: Boolean(AI_ENDPOINT && candidate.settings.aiNotes),
+    },
     periodStarts: [...new Set(candidate.periodStarts)].sort(),
     periodEnds: [...new Set(candidate.periodEnds)].sort(),
     logs: candidate.logs,
+    noteHistory: Array.isArray(candidate.noteHistory)
+      ? candidate.noteHistory.filter((item) => item && parseDate(item.date) && Array.isArray(item.parts) && item.parts.every((part) => typeof part === "string") && typeof item.signature === "string" && Number.isInteger(item.variation)).slice(-300)
+      : [],
+    noteVariationDate: parseDate(candidate.noteVariationDate) ? candidate.noteVariationDate : "",
+    noteVariation: Number.isInteger(candidate.noteVariation) && candidate.noteVariation >= 0 ? candidate.noteVariation : 0,
+    dedicationLastOption: Number.isInteger(candidate.dedicationLastOption) && candidate.dedicationLastOption >= -1 && candidate.dedicationLastOption < 8 ? candidate.dedicationLastOption : -1,
   };
 }
 
@@ -774,7 +1075,7 @@ async function importBackup(file) {
 
 function exportBackup() {
   try {
-    const backup = new Blob([JSON.stringify({ app: "Nicole", version: 1, exportedAt: new Date().toISOString(), data }, null, 2)], { type: "application/json" });
+    const backup = new Blob([JSON.stringify({ app: "Nicole", version: 1, exportedAt: localDateString(), data }, null, 2)], { type: "application/json" });
     const url = URL.createObjectURL(backup);
     const link = document.createElement("a");
     link.href = url;
@@ -792,6 +1093,8 @@ function exportBackup() {
 function resetAllData() {
   if (!safeLocalRemove(STORAGE_KEY)) return;
   data = emptyData();
+  noteVariation = 0;
+  displayedNoteKey = "";
   document.querySelector("#reset-confirm").hidden = true;
   renderAll();
   announce("A fresh start. Your saved notes have been removed from this device.");
@@ -881,11 +1184,36 @@ function updateInstallHint() {
 
 function setupServiceWorker() {
   if (!("serviceWorker" in navigator)) return;
+  navigator.serviceWorker.addEventListener("controllerchange", () => {
+    if (refreshAfterWorkerActivation) window.location.reload();
+  });
   navigator.serviceWorker.register("./sw.js", { scope: "./" }).then((registration) => {
     serviceWorkerRegistration = registration;
+    const checkForWaitingWorker = () => {
+      if (registration.waiting && navigator.serviceWorker.controller) document.querySelector("#update-notice").hidden = false;
+    };
+    const watchInstallingWorker = () => {
+      const installing = registration.installing;
+      if (!installing) return;
+      installing.addEventListener("statechange", () => {
+        if (installing.state === "installed") checkForWaitingWorker();
+      });
+    };
+    registration.addEventListener("updatefound", watchInstallingWorker);
+    checkForWaitingWorker();
     registration.update().catch(() => announce("I couldn't check for an app update just now. Your saved information is safe.", true));
     checkReminder();
   }).catch(() => announce("Offline install isn't available right now, but you can still use the app online.", true));
+}
+
+function refreshToWaitingWorker() {
+  const waiting = serviceWorkerRegistration?.waiting;
+  if (!waiting) {
+    announce("The update is already ready. Refresh the page when it suits you.");
+    return;
+  }
+  refreshAfterWorkerActivation = true;
+  waiting.postMessage({ type: "SKIP_WAITING" });
 }
 
 function setupInstallPrompt() {
@@ -948,6 +1276,7 @@ function initializeEvents() {
   document.querySelector("#onboarding-form").addEventListener("submit", saveProfile);
   document.querySelector("#view-dedication-button").addEventListener("click", openDedication);
   document.querySelector("#reminder-toggle").addEventListener("change", toggleReminders);
+  document.querySelector("#ai-notes-toggle").addEventListener("change", toggleAiNotes);
   document.querySelector("#export-button").addEventListener("click", exportBackup);
   document.querySelector("#import-button").addEventListener("click", () => document.querySelector("#import-file").click());
   document.querySelector("#import-file").addEventListener("change", (event) => {
@@ -957,6 +1286,8 @@ function initializeEvents() {
   document.querySelector("#reset-button").addEventListener("click", () => { document.querySelector("#reset-confirm").hidden = false; });
   document.querySelector("#confirm-reset").addEventListener("click", resetAllData);
   document.querySelector("#cancel-reset").addEventListener("click", () => { document.querySelector("#reset-confirm").hidden = true; });
+  document.querySelector("#another-note").addEventListener("click", showAnotherNote);
+  document.querySelector("#refresh-update").addEventListener("click", refreshToWaitingWorker);
   elements.backdrop.addEventListener("click", (event) => {
     if (event.target === elements.backdrop) closeModal();
     if (event.target.closest(".close-modal")) closeModal();
@@ -979,8 +1310,24 @@ function initialize() {
   initializeEvents();
   setupInstallPrompt();
   setupServiceWorker();
+  loadNoteOverrides();
+  window.setInterval(checkCalendarDayChange, 60_000);
+  document.addEventListener("visibilitychange", checkCalendarDayChange);
   const isUnlocked = safeSessionGet(SESSION_KEY) === "yes";
   if (isUnlocked) showApp();
+}
+
+function checkCalendarDayChange() {
+  const today = localDateString();
+  if (today === observedCalendarDate) return;
+  observedCalendarDate = today;
+  noteVariation = 0;
+  displayedNoteKey = "";
+  celebrationQueueDate = "";
+  if (!elements.app.hidden) {
+    renderAll();
+    queueSpecialCelebrations();
+  }
 }
 
 initialize();

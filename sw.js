@@ -1,4 +1,4 @@
-const CACHE_NAME = "nicole-gift-v3";
+const CACHE_NAME = "nicole-gift-v8";
 const APP_FILES = [
   "./",
   "./index.html",
@@ -6,6 +6,10 @@ const APP_FILES = [
   "./app.js",
   "./config.js",
   "./prediction-engine.mjs",
+  "./special-days.mjs",
+  "./notes-engine.js",
+  "./ai-notes.js",
+  "./notes.json",
   "./manifest.json",
   "./assets/rose-mark.svg",
   "./assets/favicon.svg",
@@ -16,7 +20,11 @@ const APP_FILES = [
 ];
 
 self.addEventListener("install", (event) => {
-  event.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.addAll(APP_FILES)).then(() => self.skipWaiting()));
+  event.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.addAll(APP_FILES)));
+});
+
+self.addEventListener("message", (event) => {
+  if (event.data?.type === "SKIP_WAITING") self.skipWaiting();
 });
 
 self.addEventListener("activate", (event) => {
@@ -30,6 +38,17 @@ self.addEventListener("fetch", (event) => {
   if (request.method !== "GET") return;
   const url = new URL(request.url);
   if (url.origin !== self.location.origin || !url.href.startsWith(self.registration.scope)) return;
+  const notesUrl = new URL("./notes.json", self.registration.scope).href;
+  if (url.href === notesUrl) {
+    event.respondWith(fetch(request, { cache: "no-store" }).then(async (response) => {
+      if (response.ok) {
+        await (await caches.open(CACHE_NAME)).put(notesUrl, response.clone());
+        return response;
+      }
+      return (await caches.match(notesUrl)) || response;
+    }).catch(async () => (await caches.match(notesUrl)) || Response.error()));
+    return;
+  }
   if (request.mode === "navigate") {
     event.respondWith(fetch(request).then((response) => {
       if (response.ok) {

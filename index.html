@@ -72,6 +72,11 @@
       </nav>
 
       <div class="app-content">
+        <aside class="card update-notice" id="update-notice" hidden role="status">
+          <span aria-hidden="true">✦</span>
+          <p>There's a little app update ready.</p>
+          <button type="button" class="button button-small button-outline" id="refresh-update">Update available — tap to refresh</button>
+        </aside>
         <section class="view-panel active" id="view-home" data-panel="home" aria-labelledby="home-title">
           <div class="welcome-row">
             <div>
@@ -80,6 +85,12 @@
               <p class="muted" id="home-date"></p>
             </div>
             <span class="welcome-flower" aria-hidden="true">✿</span>
+          </div>
+          <div class="special-day-area">
+            <div class="special-day-chips" id="special-day-chips" aria-live="polite"></div>
+            <aside class="monthsary-banner" id="monthsary-banner" hidden role="status">
+              <span aria-hidden="true">♡</span><p id="monthsary-copy"></p><span aria-hidden="true">♡</span>
+            </aside>
           </div>
           <div class="home-grid">
             <article class="card cycle-card">
@@ -103,9 +114,11 @@
               <div class="card-heading">
                 <span class="small-icon" aria-hidden="true">♡</span>
                 <div><p class="eyebrow">a note from Joram</p><h2>For today</h2></div>
+                <span class="note-badge" id="note-badge" hidden></span>
               </div>
               <p class="love-note" id="love-note"></p>
-              <p class="note-signature">always yours <span aria-hidden="true">♡</span></p>
+              <p class="note-signature">always yours, <span data-from-name>Joram</span> <span aria-hidden="true">♡</span></p>
+              <button type="button" class="text-button another-note" id="another-note">Another note ♡</button>
             </article>
           </div>
           <div class="quick-actions">
@@ -151,6 +164,17 @@
         <section class="view-panel" id="view-insights" data-panel="insights" aria-labelledby="insights-title" hidden>
           <div class="section-heading"><div><p class="eyebrow">patterns, not rules</p><h1 id="insights-title">Your rhythm</h1><p class="muted">A little reflection on what you've logged.</p></div></div>
           <div class="insight-stats" id="insight-stats"></div>
+          <article class="card story-card" id="our-story">
+            <div><p class="eyebrow">the little life we're making</p><h2>Our story</h2><p class="muted">Since <span id="story-start-date">18 December 2023</span>, every day has been ours to share.</p></div>
+            <div class="story-stats">
+              <div><strong id="story-days">0</strong><span>days together</span></div>
+              <div><strong id="story-months">0</strong><span>months together</span></div>
+              <div><strong id="story-years">0</strong><span>completed years</span></div>
+            </div>
+            <div class="story-upcoming">
+              <p id="story-anniversary"></p><p id="story-milestone"></p><p id="story-birthday"></p>
+            </div>
+          </article>
           <article class="card insights-chart-card">
             <p class="eyebrow">your recent cycles</p><h2>Cycle length</h2>
             <div class="cycle-chart" id="cycle-chart"></div>
@@ -181,6 +205,11 @@
               <p class="muted">A gentle heads-up two days before and the day before your estimate. The app checks when you open it; delivery while it is closed depends on your browser. Notifications work best when installed on your home screen.</p>
               <label class="switch-row"><span>Remind me</span><input id="reminder-toggle" type="checkbox" role="switch"><span class="switch-ui" aria-hidden="true"></span></label>
               <p class="fine-print" id="reminder-status" aria-live="polite"></p>
+            </article>
+            <article class="card settings-card" id="ai-notes-card" hidden>
+              <p class="eyebrow">an optional extra</p><h2>AI note suggestions</h2>
+              <p class="muted">If enabled, only the time of day, weekday, cycle phase, mood, days together, and special-day type are sent to the configured endpoint. Your name, dates, symptoms, and written notes are never sent.</p>
+              <label class="switch-row"><span>Use AI for “Another note”</span><input id="ai-notes-toggle" type="checkbox" role="switch"><span class="switch-ui" aria-hidden="true"></span></label>
             </article>
             <article class="card settings-card">
               <p class="eyebrow">your favourite words</p><h2>Our dedication</h2><p class="muted">The little note that comes from my heart to yours.</p>
@@ -269,6 +298,25 @@
         <p class="eyebrow">today is all about you</p><h2 id="birthday-title">Happy Birthday,<br><span data-her-name>Nicole</span>!</h2>
         <p class="birthday-age" id="birthday-age"></p><p class="birthday-copy" id="birthday-copy"></p>
         <button type="button" class="button button-primary close-modal">Celebrate with me <span aria-hidden="true">♡</span></button>
+      </section>
+
+      <section class="sheet birthday-sheet anniversary-sheet" id="anniversary-sheet" role="dialog" aria-modal="true" aria-labelledby="anniversary-title" hidden>
+        <div class="birthday-sparkles" id="anniversary-confetti" aria-hidden="true"></div>
+        <img src="./assets/rose-mark.svg" alt="" class="birthday-mark">
+        <p class="eyebrow">another chapter, still us</p>
+        <h2 id="anniversary-title">Happy <span id="anniversary-ordinal"></span> Anniversary,<br><span data-her-name>Nicole</span>!</h2>
+        <p class="birthday-age" id="anniversary-stats"></p>
+        <p class="birthday-copy" id="anniversary-copy"></p>
+        <button type="button" class="button button-primary close-modal">Keep choosing us <span aria-hidden="true">♡</span></button>
+      </section>
+
+      <section class="sheet birthday-sheet milestone-sheet" id="milestone-sheet" role="dialog" aria-modal="true" aria-labelledby="milestone-title" hidden>
+        <div class="birthday-sparkles" id="milestone-confetti" aria-hidden="true"></div>
+        <img src="./assets/rose-mark.svg" alt="" class="birthday-mark">
+        <p class="eyebrow">a lovely little number</p>
+        <h2 id="milestone-title">Day <span id="milestone-number"></span> together</h2>
+        <p class="birthday-copy" id="milestone-copy"></p>
+        <button type="button" class="button button-primary close-modal">Here's to us <span aria-hidden="true">♡</span></button>
       </section>
     </div>
 
