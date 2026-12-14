@@ -1,0 +1,25 @@
+{
+  "dated": {
+    "2026-12-17": "Tomorrow is our anniversary, {name}. I'm already grateful for every little part of our story. All my love, {from}.",
+    "2026-12-18": "Happy anniversary, {name}. {yearsTogether} {yearWord} together, and I still feel lucky to choose you. I love you, always. — {from}"
+  },
+  "yearly": {
+    "12-18": "On this day our story began, {name}. I still feel grateful for every ordinary day I get to share with you. All my love, {from}.",
+    "10-07": "Happy birthday, {name}. I hope today feels warm, joyful, and completely yours. I'm so glad you're here. All my love, {from}.",
+    "01-01": "A new year, and the same favourite person. I hope this one is gentle and bright for you, {name}. Love, {from}.",
+    "02-14": "A little reminder for today: I love the life we share and the person you are. Always yours, {from}.",
+    "12-25": "I hope your day has a little peace, a little laughter, and all the cosiness you deserve. Merry Christmas, {name}. Love, {from}."
+  },
+  "extra": [
+    "I hope you find one small thing today that makes you feel at home.",
+    "You never have to earn a quiet moment or a kind word.",
+    "I am glad I get to know you in all the little details.",
+    "Let the day be what it is; you are enough either way.",
+    "You make my ordinary days better, and I hope yours has a bright spot too.",
+    "If you need to change the plan, I will understand.",
+    "A gentle reminder to drink some water and take a breath, from {from}.",
+    "I like the way we can make a home out of a simple moment.",
+    "You are easy to love on every kind of day.",
+    "I am cheering for you, even in the things no one else sees."
+  ]
+}
