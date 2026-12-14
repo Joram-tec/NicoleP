@@ -8,7 +8,7 @@ A private, installable period and cycle tracker made as a gift. It uses plain HT
 - Cycle-phase estimates, a 12-month calendar, daily logs, symptom support, and simple history insights.
 - Relationship anniversaries, monthsaries, milestones, birthday mode, and an “Our story” card, all computed from the configured dates.
 - Daily notes assembled from phase-aware, mood-aware writing, plus optional date-specific notes in `notes.json`.
-- Optional notifications and installable PWA support with offline caching.
+- Optional notifications and installable PWA support with offline caching and a tap-to-refresh update notice.
 - Local JSON backup and restore. The app does not sync data between devices.
 
 Cycle and fertile-window predictions are estimates, not medical advice or contraception. The entry code is only a friendly screen, not encryption or account security.

@@ -98,7 +98,6 @@ let noteVariation = data.noteVariationDate === localDateString() ? data.noteVari
 let displayedNoteKey = "";
 let pendingCelebrations = [];
 let celebrationQueueDate = "";
-let refreshAfterWorkerActivation = false;
 let observedCalendarDate = localDateString();
 
 function safeLocalGet(key) {
@@ -1184,36 +1183,10 @@ function updateInstallHint() {
 
 function setupServiceWorker() {
   if (!("serviceWorker" in navigator)) return;
-  navigator.serviceWorker.addEventListener("controllerchange", () => {
-    if (refreshAfterWorkerActivation) window.location.reload();
-  });
-  navigator.serviceWorker.register("./sw.js", { scope: "./" }).then((registration) => {
+  navigator.serviceWorker.ready.then((registration) => {
     serviceWorkerRegistration = registration;
-    const checkForWaitingWorker = () => {
-      if (registration.waiting && navigator.serviceWorker.controller) document.querySelector("#update-notice").hidden = false;
-    };
-    const watchInstallingWorker = () => {
-      const installing = registration.installing;
-      if (!installing) return;
-      installing.addEventListener("statechange", () => {
-        if (installing.state === "installed") checkForWaitingWorker();
-      });
-    };
-    registration.addEventListener("updatefound", watchInstallingWorker);
-    checkForWaitingWorker();
-    registration.update().catch(() => announce("I couldn't check for an app update just now. Your saved information is safe.", true));
     checkReminder();
   }).catch(() => announce("Offline install isn't available right now, but you can still use the app online.", true));
-}
-
-function refreshToWaitingWorker() {
-  const waiting = serviceWorkerRegistration?.waiting;
-  if (!waiting) {
-    announce("The update is already ready. Refresh the page when it suits you.");
-    return;
-  }
-  refreshAfterWorkerActivation = true;
-  waiting.postMessage({ type: "SKIP_WAITING" });
 }
 
 function setupInstallPrompt() {
@@ -1287,7 +1260,6 @@ function initializeEvents() {
   document.querySelector("#confirm-reset").addEventListener("click", resetAllData);
   document.querySelector("#cancel-reset").addEventListener("click", () => { document.querySelector("#reset-confirm").hidden = true; });
   document.querySelector("#another-note").addEventListener("click", showAnotherNote);
-  document.querySelector("#refresh-update").addEventListener("click", refreshToWaitingWorker);
   elements.backdrop.addEventListener("click", (event) => {
     if (event.target === elements.backdrop) closeModal();
     if (event.target.closest(".close-modal")) closeModal();

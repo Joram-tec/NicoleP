@@ -1,4 +1,4 @@
-const CACHE_NAME = "nicole-gift-v8";
+const CACHE_NAME = "nicole-gift-v9";
 const APP_FILES = [
   "./",
   "./index.html",
@@ -9,6 +9,7 @@ const APP_FILES = [
   "./special-days.mjs",
   "./notes-engine.js",
   "./ai-notes.js",
+  "./update-notice.js",
   "./notes.json",
   "./manifest.json",
   "./assets/rose-mark.svg",
