@@ -46,7 +46,7 @@ export function averageCycleLength(starts, fallback = 28) {
   return Math.round(intervals.reduce((sum, length) => sum + length, 0) / intervals.length);
 }
 
-export function getCyclePrediction({ lastPeriodStart, cycleStarts = [], cycleLength = 28, periodLength = 5, today }) {
+export function getCyclePrediction({ lastPeriodStart, cycleStarts = [], cycleLength = 28, periodLength = 5, currentPeriodLength = periodLength, today }) {
   const todayDate = today ?? toDateString({
     year: new Date().getFullYear(),
     month: new Date().getMonth() + 1,
@@ -67,7 +67,7 @@ export function getCyclePrediction({ lastPeriodStart, cycleStarts = [], cycleLen
   const fertileEnd = addDays(ovulationDate, 1);
   const daysUntilPeriod = daysBetween(todayDate, nextPeriodDate);
   let phase = "luteal";
-  if (currentCycleDay <= periodLength) phase = "period";
+  if (currentCycleDay <= currentPeriodLength) phase = "period";
   else if (currentCycleDay < ovulationDay - 5) phase = "follicular";
   else if (currentCycleDay <= ovulationDay + 1) phase = "fertile";
 
@@ -84,6 +84,7 @@ export function getCyclePrediction({ lastPeriodStart, cycleStarts = [], cycleLen
     phase,
     isLate: daysUntilPeriod < 0,
     periodLength,
+    currentPeriodLength,
   };
 }
 

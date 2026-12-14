@@ -1,0 +1,18 @@
+{
+  "name": "Nicole — my love, my rhythm",
+  "short_name": "Nicole",
+  "description": "A gentle little place to track your cycle and feel cared for, made with love for Nicole.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "display_override": ["standalone", "minimal-ui"],
+  "orientation": "portrait",
+  "background_color": "#fff8f5",
+  "theme_color": "#fff0f4",
+  "categories": ["health", "lifestyle"],
+  "icons": [
+    { "src": "./assets/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "./assets/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "./assets/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

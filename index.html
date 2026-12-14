@@ -1,0 +1,278 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="theme-color" content="#fff0f4">
+    <meta name="description" content="A gentle little place to track your cycle and feel cared for, made with love for Nicole.">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <meta name="apple-mobile-web-app-title" content="Nicole">
+    <link rel="manifest" href="./manifest.json">
+    <link rel="icon" href="./assets/favicon.svg" type="image/svg+xml">
+    <link rel="apple-touch-icon" href="./assets/apple-touch-icon-180.png">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;500;600;700;800&family=Playfair+Display:wght@500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="./styles.css">
+    <title>Nicole — my love, my rhythm</title>
+  </head>
+  <body>
+    <div class="splash" id="splash" aria-hidden="true">
+      <img src="./assets/rose-mark.svg" alt="">
+      <span>made with love</span>
+    </div>
+
+    <main class="lock-screen" id="lock-screen" aria-labelledby="lock-title">
+      <div class="lock-card">
+        <img class="brand-mark brand-mark-large" src="./assets/rose-mark.svg" alt="A rose with a heart at its centre and a crescent moon">
+        <p class="eyebrow">a little place just for you</p>
+        <h1 id="lock-title">Hi <span data-her-name>Nicole</span>,</h1>
+        <p class="lock-copy">enter our special date</p>
+        <form id="unlock-form" novalidate>
+          <label class="sr-only" for="unlock-code">Our special date</label>
+          <input id="unlock-code" class="code-input" type="password" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]*" maxlength="8" placeholder="· · · ·" aria-describedby="unlock-message" required>
+          <div class="keypad" aria-label="Date keypad">
+            <button type="button" class="key" data-key="1">1</button>
+            <button type="button" class="key" data-key="2">2</button>
+            <button type="button" class="key" data-key="3">3</button>
+            <button type="button" class="key" data-key="4">4</button>
+            <button type="button" class="key" data-key="5">5</button>
+            <button type="button" class="key" data-key="6">6</button>
+            <button type="button" class="key" data-key="7">7</button>
+            <button type="button" class="key" data-key="8">8</button>
+            <button type="button" class="key" data-key="9">9</button>
+            <button type="button" class="key key-soft" data-key="clear" aria-label="Clear date">⌫</button>
+            <button type="button" class="key" data-key="0">0</button>
+            <button type="submit" class="key key-enter" aria-label="Unlock">♡</button>
+          </div>
+          <p class="form-message" id="unlock-message" role="status" aria-live="polite"></p>
+        </form>
+        <p class="lock-footnote">a date only we know ♡</p>
+      </div>
+    </main>
+
+    <div class="app-shell" id="app-shell" hidden>
+      <header class="topbar">
+        <a class="brand" href="#home" data-view="home" aria-label="Nicole home">
+          <img class="brand-mark" src="./assets/rose-mark.svg" alt="">
+          <span><strong>Nicole</strong><small>my love, my rhythm</small></span>
+        </a>
+        <div class="topbar-right">
+          <span class="today-label" id="today-label"></span>
+          <button type="button" class="icon-button" data-view="settings" aria-label="Open settings" title="Settings">☼</button>
+        </div>
+      </header>
+
+      <nav class="desktop-nav" aria-label="Main navigation">
+        <button type="button" class="nav-link active" data-view="home">Today</button>
+        <button type="button" class="nav-link" data-view="calendar">Calendar</button>
+        <button type="button" class="nav-link" data-view="insights">My rhythm</button>
+        <button type="button" class="nav-link" data-view="settings">Settings</button>
+      </nav>
+
+      <div class="app-content">
+        <section class="view-panel active" id="view-home" data-panel="home" aria-labelledby="home-title">
+          <div class="welcome-row">
+            <div>
+              <p class="eyebrow">your little check-in</p>
+              <h1 id="home-title">Hello, <span data-profile-name>Nicole</span> <span class="hello-heart" aria-hidden="true">♡</span></h1>
+              <p class="muted" id="home-date"></p>
+            </div>
+            <span class="welcome-flower" aria-hidden="true">✿</span>
+          </div>
+          <div class="home-grid">
+            <article class="card cycle-card">
+              <div class="cycle-ring" id="cycle-ring" role="img" aria-label="Cycle day information">
+                <div class="ring-inner">
+                  <span class="ring-overline">cycle day</span>
+                  <strong class="ring-day" id="cycle-day">—</strong>
+                  <span class="ring-phase" id="cycle-phase">your rhythm</span>
+                </div>
+              </div>
+              <div class="cycle-summary">
+                <p class="eyebrow">your body, your pace</p>
+                <h2 id="phase-title">A little space for you</h2>
+                <p class="muted" id="phase-description">Add a period start date whenever you feel ready. There is no rush.</p>
+                <p class="countdown" id="period-countdown">No cycle data yet</p>
+                <p class="estimate-note">Cycle predictions are estimates, not medical advice or contraception.</p>
+              </div>
+            </article>
+
+            <article class="card note-card">
+              <div class="card-heading">
+                <span class="small-icon" aria-hidden="true">♡</span>
+                <div><p class="eyebrow">a note from Joram</p><h2>For today</h2></div>
+              </div>
+              <p class="love-note" id="love-note"></p>
+              <p class="note-signature">always yours <span aria-hidden="true">♡</span></p>
+            </article>
+          </div>
+          <div class="quick-actions">
+            <button type="button" class="button button-primary" id="period-start-button">♡ <span>Period started today</span></button>
+            <button type="button" class="button button-secondary" id="period-end-button">✓ <span>Period ended</span></button>
+            <button type="button" class="button button-outline" id="log-today-button">＋ <span>Daily check-in</span></button>
+          </div>
+          <article class="card small-prompt">
+            <div class="prompt-heart" aria-hidden="true">✿</div>
+            <div><h2>How are you feeling, really?</h2><p class="muted">A little check-in can help you notice what you need. Nothing has to be perfect.</p></div>
+            <button type="button" class="text-button" id="open-today-log">Check in <span aria-hidden="true">→</span></button>
+          </article>
+          <aside class="install-hint card" id="install-hint" hidden>
+            <span class="install-icon" aria-hidden="true">♡</span>
+            <div><h2>Keep this little corner close</h2><p id="install-copy"></p></div>
+            <button type="button" class="button button-small button-outline" id="install-button" hidden>Add app</button>
+          </aside>
+        </section>
+
+        <section class="view-panel" id="view-calendar" data-panel="calendar" aria-labelledby="calendar-title" hidden>
+          <div class="section-heading">
+            <div><p class="eyebrow">a gentle look ahead</p><h1 id="calendar-title">Your calendar</h1><p class="muted">Tap any day to add or revisit your check-in.</p></div>
+            <button type="button" class="button button-outline" id="calendar-log-today">＋ Log today</button>
+          </div>
+          <article class="card calendar-card">
+            <div class="month-controls">
+              <button type="button" class="icon-button month-arrow" id="month-previous" aria-label="Previous month">‹</button>
+              <h2 id="month-label" aria-live="polite"></h2>
+              <button type="button" class="icon-button month-arrow" id="month-next" aria-label="Next month">›</button>
+            </div>
+            <div class="calendar-weekdays" aria-hidden="true"><span>M</span><span>T</span><span>W</span><span>T</span><span>F</span><span>S</span><span>S</span></div>
+            <div class="calendar-grid" id="calendar-grid" role="grid" aria-label="Cycle calendar"></div>
+            <div class="calendar-legend">
+              <span><i class="legend-dot legend-period"></i>Period</span>
+              <span><i class="legend-dot legend-predicted"></i>Expected</span>
+              <span><i class="legend-dot legend-fertile"></i>Fertile window</span>
+              <span><i class="legend-dot legend-logged"></i>Logged</span>
+            </div>
+          </article>
+          <p class="estimate-note calendar-note">Predictions are estimates based on the information you enter. They are not medical advice or contraception.</p>
+        </section>
+
+        <section class="view-panel" id="view-insights" data-panel="insights" aria-labelledby="insights-title" hidden>
+          <div class="section-heading"><div><p class="eyebrow">patterns, not rules</p><h1 id="insights-title">Your rhythm</h1><p class="muted">A little reflection on what you've logged.</p></div></div>
+          <div class="insight-stats" id="insight-stats"></div>
+          <article class="card insights-chart-card">
+            <p class="eyebrow">your recent cycles</p><h2>Cycle length</h2>
+            <div class="cycle-chart" id="cycle-chart"></div>
+            <p class="muted chart-caption" id="chart-caption"></p>
+          </article>
+          <div class="insight-columns">
+            <article class="card"><p class="eyebrow">things you've noticed</p><h2>Symptoms</h2><div class="symptom-insights" id="symptom-insights"></div></article>
+            <article class="card"><p class="eyebrow">the days you've shared</p><h2>Recent cycles</h2><div class="cycle-history" id="cycle-history"></div></article>
+          </div>
+          <p class="estimate-note">Patterns are personal. This is a reflection tool, not a medical assessment.</p>
+        </section>
+
+        <section class="view-panel" id="view-settings" data-panel="settings" aria-labelledby="settings-title" hidden>
+          <div class="section-heading"><div><p class="eyebrow">make this yours</p><h1 id="settings-title">Settings</h1><p class="muted">Your information stays on this device.</p></div></div>
+          <form id="settings-form" class="card settings-form">
+            <h2>Your rhythm</h2>
+            <div class="form-grid">
+              <label>Your name<input name="name" type="text" maxlength="40" required></label>
+              <label>Last period started<input name="lastPeriodStart" type="date"></label>
+              <label>Average cycle length <span class="input-suffix"><input name="cycleLength" type="number" min="21" max="45" required><span>days</span></span></label>
+              <label>Average period length <span class="input-suffix"><input name="periodLength" type="number" min="2" max="10" required><span>days</span></span></label>
+            </div>
+            <button class="button button-primary" type="submit">Save changes</button>
+          </form>
+          <div class="settings-grid">
+            <article class="card settings-card">
+              <p class="eyebrow">a little nudge, if you like</p><h2>Period reminders</h2>
+              <p class="muted">A gentle heads-up two days before and the day before your estimate. The app checks when you open it; delivery while it is closed depends on your browser. Notifications work best when installed on your home screen.</p>
+              <label class="switch-row"><span>Remind me</span><input id="reminder-toggle" type="checkbox" role="switch"><span class="switch-ui" aria-hidden="true"></span></label>
+              <p class="fine-print" id="reminder-status" aria-live="polite"></p>
+            </article>
+            <article class="card settings-card">
+              <p class="eyebrow">your favourite words</p><h2>Our dedication</h2><p class="muted">The little note that comes from my heart to yours.</p>
+              <button type="button" class="button button-outline" id="view-dedication-button">Read our dedication</button>
+            </article>
+            <article class="card settings-card">
+              <p class="eyebrow">your keepsake</p><h2>Back up your data</h2><p class="muted">Save a private copy or bring your data back to this device.</p>
+              <div class="button-row"><button type="button" class="button button-outline" id="export-button">Export backup</button><button type="button" class="button button-outline" id="import-button">Import backup</button></div>
+              <input id="import-file" class="sr-only" type="file" accept="application/json,.json">
+            </article>
+            <article class="card settings-card danger-card">
+              <p class="eyebrow">a fresh start</p><h2>Reset this app</h2><p class="muted">Remove your cycle details and check-ins from this device.</p>
+              <button type="button" class="button button-danger" id="reset-button">Reset my data</button>
+              <div class="confirm-panel" id="reset-confirm" hidden><p>Are you sure? This cannot be undone.</p><div class="button-row"><button type="button" class="button button-danger" id="confirm-reset">Yes, reset my data</button><button type="button" class="button button-outline" id="cancel-reset">Keep my data</button></div></div>
+            </article>
+          </div>
+          <p class="fine-print privacy-note">Your cycle notes stay in this browser on this device. They are never sent to a server.</p>
+        </section>
+      </div>
+
+      <nav class="mobile-nav" aria-label="Main navigation">
+        <button type="button" class="mobile-nav-link active" data-view="home"><span aria-hidden="true">♡</span><span>Today</span></button>
+        <button type="button" class="mobile-nav-link" data-view="calendar"><span aria-hidden="true">▦</span><span>Calendar</span></button>
+        <button type="button" class="mobile-nav-link" data-view="insights"><span aria-hidden="true">✿</span><span>Rhythm</span></button>
+        <button type="button" class="mobile-nav-link" data-view="settings"><span aria-hidden="true">☼</span><span>Settings</span></button>
+      </nav>
+    </div>
+
+    <div class="modal-backdrop" id="modal-backdrop" hidden>
+      <section class="sheet" id="log-sheet" role="dialog" aria-modal="true" aria-labelledby="log-title" hidden>
+        <div class="sheet-handle" aria-hidden="true"></div>
+        <div class="sheet-heading"><div><p class="eyebrow">a moment for you</p><h2 id="log-title">Daily check-in</h2><p class="muted" id="log-date-label"></p></div><button type="button" class="icon-button close-modal" aria-label="Close">×</button></div>
+        <form id="log-form">
+          <input type="hidden" name="date">
+          <label class="field-label">Flow</label>
+          <div class="choice-row flow-choices">
+            <label><input type="radio" name="flow" value="none"><span>None</span></label><label><input type="radio" name="flow" value="spotting"><span>Spotting</span></label><label><input type="radio" name="flow" value="light"><span>Light</span></label><label><input type="radio" name="flow" value="medium"><span>Medium</span></label><label><input type="radio" name="flow" value="heavy"><span>Heavy</span></label>
+          </div>
+          <label class="field-label">How's your mood?</label>
+          <div class="choice-row mood-choices">
+            <label><input type="radio" name="mood" value="happy"><span><i>😊</i>Happy</span></label><label><input type="radio" name="mood" value="calm"><span><i>😌</i>Calm</span></label><label><input type="radio" name="mood" value="okay"><span><i>🙂</i>Okay</span></label><label><input type="radio" name="mood" value="low"><span><i>😔</i>Low</span></label><label><input type="radio" name="mood" value="anxious"><span><i>😟</i>Anxious</span></label><label><input type="radio" name="mood" value="irritable"><span><i>😣</i>Frustrated</span></label>
+          </div>
+          <fieldset class="symptom-fieldset"><legend>Anything you're noticing?</legend><div class="symptom-grid">
+            <label><input type="checkbox" name="symptoms" value="cramps"><span>Cramps</span></label><label><input type="checkbox" name="symptoms" value="headache"><span>Headache</span></label><label><input type="checkbox" name="symptoms" value="bloating"><span>Bloating</span></label><label><input type="checkbox" name="symptoms" value="backache"><span>Backache</span></label><label><input type="checkbox" name="symptoms" value="tender breasts"><span>Tender breasts</span></label><label><input type="checkbox" name="symptoms" value="acne"><span>Acne</span></label><label><input type="checkbox" name="symptoms" value="cravings"><span>Cravings</span></label><label><input type="checkbox" name="symptoms" value="fatigue"><span>Fatigue</span></label><label><input type="checkbox" name="symptoms" value="nausea"><span>Nausea</span></label><label><input type="checkbox" name="symptoms" value="insomnia"><span>Insomnia</span></label>
+          </div></fieldset>
+          <div class="form-grid log-metrics">
+            <label>Energy <select name="energy"><option value="">Choose one</option><option value="1">Very low</option><option value="2">Low</option><option value="3">Steady</option><option value="4">Good</option><option value="5">Lots</option></select></label>
+            <label>Water <span class="input-suffix"><input name="water" type="number" min="0" max="20" step="1" placeholder="—"><span>glasses</span></span></label>
+            <label>Sleep <span class="input-suffix"><input name="sleep" type="number" min="0" max="24" step="0.5" placeholder="—"><span>hours</span></span></label>
+          </div>
+          <div class="support-message" id="support-message" hidden aria-live="polite"></div>
+          <label class="field-label" for="log-note">A note for yourself <span class="optional-label">(optional)</span></label>
+          <textarea id="log-note" name="note" rows="3" maxlength="500" placeholder="Anything you'd like to remember…"></textarea>
+          <div class="sheet-actions"><button type="submit" class="button button-primary">Save check-in</button><button type="button" class="button button-danger" id="delete-log-button" hidden>Delete</button></div>
+        </form>
+      </section>
+
+      <section class="sheet dedication-sheet" id="dedication-sheet" role="dialog" aria-modal="true" aria-labelledby="dedication-title" hidden>
+        <div class="sheet-handle" aria-hidden="true"></div><button type="button" class="icon-button close-modal" aria-label="Close">×</button>
+        <img src="./assets/rose-mark.svg" alt="" class="dedication-mark">
+        <p class="eyebrow">from my heart to yours</p><h2 id="dedication-title">For <span data-her-name>Nicole</span></h2>
+        <p class="dedication-copy" id="dedication-copy"></p>
+        <p class="dedication-signature">With all my love,<br><span data-from-name>Joram</span> <span aria-hidden="true">♡</span></p>
+        <button type="button" class="button button-primary close-modal">Keep this close</button>
+      </section>
+
+      <section class="sheet onboarding-sheet" id="onboarding-sheet" role="dialog" aria-modal="true" aria-labelledby="onboarding-title" hidden>
+        <div class="sheet-handle" aria-hidden="true"></div>
+        <img src="./assets/rose-mark.svg" alt="" class="dedication-mark">
+        <p class="eyebrow">your own gentle rhythm</p><h2 id="onboarding-title">A little about you</h2>
+        <p class="muted onboarding-intro">Just the basics to make your calendar feel personal. Your dates stay here on this device. You can leave the date blank and add it later.</p>
+        <form id="onboarding-form">
+          <div class="form-grid">
+            <label>Your name<input name="name" type="text" maxlength="40" required></label>
+            <label>Last period started <span class="optional-label">(optional)</span><input name="lastPeriodStart" type="date"></label>
+            <label>Average cycle length <span class="input-suffix"><input name="cycleLength" type="number" min="21" max="45" value="28" required><span>days</span></span></label>
+            <label>Average period length <span class="input-suffix"><input name="periodLength" type="number" min="2" max="10" value="5" required><span>days</span></span></label>
+          </div>
+          <button type="submit" class="button button-primary onboarding-submit">Save my rhythm <span aria-hidden="true">♡</span></button>
+        </form>
+      </section>
+
+      <section class="sheet birthday-sheet" id="birthday-sheet" role="dialog" aria-modal="true" aria-labelledby="birthday-title" hidden>
+        <div class="birthday-sparkles" aria-hidden="true"></div>
+        <img src="./assets/rose-mark.svg" alt="" class="birthday-mark">
+        <p class="eyebrow">today is all about you</p><h2 id="birthday-title">Happy Birthday,<br><span data-her-name>Nicole</span>!</h2>
+        <p class="birthday-age" id="birthday-age"></p><p class="birthday-copy" id="birthday-copy"></p>
+        <button type="button" class="button button-primary close-modal">Celebrate with me <span aria-hidden="true">♡</span></button>
+      </section>
+    </div>
+
+    <div class="toast-region" id="toast-region" role="status" aria-live="polite"></div>
+    <script type="module" src="./app.js"></script>
+  </body>
+</html>

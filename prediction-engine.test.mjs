@@ -35,11 +35,31 @@ test("prediction reports phase, countdown, and fertile dates", () => {
   assert.equal(result.daysUntilPeriod, 16);
 });
 
+test("an early recorded period end updates today's phase without changing predicted period length", () => {
+  const result = getCyclePrediction({
+    lastPeriodStart: "2025-01-01",
+    cycleLength: 28,
+    periodLength: 5,
+    currentPeriodLength: 3,
+    today: "2025-01-04",
+  });
+  assert.equal(result.phase, "follicular");
+  assert.equal(result.currentPeriodLength, 3);
+  assert.equal(result.periodLength, 5);
+});
+
 test("missing and late periods are represented without negative countdown text assumptions", () => {
   assert.equal(getCyclePrediction({ today: "2025-04-01" }).hasData, false);
   const late = getCyclePrediction({ lastPeriodStart: "2025-01-01", today: "2025-02-02", cycleLength: 28 });
   assert.equal(late.daysUntilPeriod, -4);
   assert.equal(late.isLate, true);
+});
+
+test("calendar predictions continue at least twelve months ahead", () => {
+  const prediction = getCyclePrediction({ lastPeriodStart: "2025-01-01", today: "2025-01-10", cycleLength: 28, periodLength: 5 });
+  const calendar = getCalendarDayTypes({ month: 12, year: 2026, prediction, periodStarts: [], logs: [] });
+  assert.equal(Object.keys(calendar).length, 31);
+  assert.equal(Object.entries(calendar).some(([date, kinds]) => date.startsWith("2026-12-") && kinds.includes("predicted")), true);
 });
 
 test("calendar includes full month predictions and existing period/log markers", () => {
